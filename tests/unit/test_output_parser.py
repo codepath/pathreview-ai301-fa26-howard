@@ -139,9 +139,7 @@ class TestOutputParser:
 
     def test_json_array_fallback(self):
         """Test handling of JSON array (not dict)."""
-        raw_output = json.dumps(
-            ["First feedback item", "Second feedback item"]
-        )
+        raw_output = json.dumps(["First feedback item", "Second feedback item"])
 
         result = parse_review_output(raw_output)
 
