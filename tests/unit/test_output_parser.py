@@ -30,7 +30,6 @@ class TestOutputParser:
         """
 
         result = parse_review_output(raw_output)
-
         assert isinstance(result, list)
         assert len(result) > 0
         assert all(isinstance(s, FeedbackSection) for s in result)
@@ -57,7 +56,6 @@ class TestOutputParser:
         )
 
         result = parse_review_output(raw_output)
-
         assert isinstance(result, list)
         assert len(result) == 1
         section = result[0]
@@ -89,7 +87,6 @@ class TestOutputParser:
             confidence=0.95,
             suggestions=["Learn Rust", "Study DevOps"],
         )
-
         assert section.section_name == "skills"
         assert section.content == "Python, JavaScript expertise"
         assert section.confidence == 0.95
@@ -103,11 +100,13 @@ class TestOutputParser:
                     "languages": ["Python", "JavaScript"],
                     "suggestions": ["Add Rust", "Learn Kubernetes"],
                 },
-                "soft_skills": {"communication": "Good", "suggestions": ["Improve documentation"]},
+                "soft_skills": {
+                    "communication": "Good",
+                    "suggestions": ["Improve documentation"],
+                },
                 "projects": {"quality": "High", "suggestions": []},
             }
         )
-
         result = parse_review_output(raw_output)
 
         assert isinstance(result, list)
@@ -138,18 +137,20 @@ class TestOutputParser:
         # Should return empty list or handle gracefully
         assert isinstance(result, list)
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="issue #69 (manifest H-02): output parser calls .items() on a JSON array fallback",
-    )
     def test_json_array_fallback(self):
         """Test handling of JSON array (not dict)."""
-        raw_output = json.dumps(["First feedback item", "Second feedback item"])
+        raw_output = json.dumps(
+            ["First feedback item", "Second feedback item"]
+        )
 
         result = parse_review_output(raw_output)
 
-        # May fall back to plaintext or handle specially
         assert isinstance(result, list)
+        assert len(result) == 2
+        assert all(isinstance(section, FeedbackSection) for section in result)
+
+        assert result[0].content == "First feedback item"
+        assert result[1].content == "Second feedback item"
 
     def test_very_long_plain_text(self):
         """Test parsing very long plain text."""
@@ -164,7 +165,6 @@ class TestOutputParser:
     def test_html_in_feedback(self):
         """Test handling of HTML in feedback text."""
         raw_output = "<p>This is HTML feedback</p><p>With multiple tags</p>"
-
         result = parse_review_output(raw_output)
 
         assert isinstance(result, list)
@@ -197,7 +197,6 @@ class TestOutputParser:
         )
 
         result = parse_review_output(raw_output)
-
         assert len(result) > 0
         section = result[0]
         if isinstance(section.suggestions, list) and section.suggestions:
@@ -208,7 +207,6 @@ class TestOutputParser:
         raw_output = "Portfolio review: Excellent work! 🎉 Skills: Python, JavaScript, Rust™"
 
         result = parse_review_output(raw_output)
-
         assert isinstance(result, list)
         assert len(result) > 0
 
@@ -218,14 +216,16 @@ class TestOutputParser:
             {
                 "feedback": {
                     "technical": {
-                        "skills": {"primary": ["Python", "JavaScript"], "secondary": ["Rust", "Go"]}
+                        "skills": {
+                            "primary": ["Python", "JavaScript"],
+                            "secondary": ["Rust", "Go"],
+                        }
                     }
                 }
             }
         )
 
         result = parse_review_output(raw_output)
-
         assert isinstance(result, list)
 
     def test_mixed_content(self):
