@@ -24,7 +24,6 @@ def parse_review_output(raw: str) -> list[FeedbackSection]:
 
     Args:
         raw: Raw LLM output string
-
     Returns:
         List of FeedbackSection objects
     """
@@ -38,14 +37,26 @@ def parse_review_output(raw: str) -> list[FeedbackSection]:
         json_str = json_match.group(1)
         try:
             data = json.loads(json_str)
-            return _parse_json_output(data)
+
+            if isinstance(data, dict):
+                return _parse_json_output(data)
+
+            if isinstance(data, list):
+                return _parse_json_array_output(data)
+
         except json.JSONDecodeError:
             logger.warning("json_parsing_failed_in_fence", json_snippet=json_str[:100])
 
     # Try raw JSON
     try:
         data = json.loads(raw)
-        return _parse_json_output(data)
+
+        if isinstance(data, dict):
+            return _parse_json_output(data)
+
+        if isinstance(data, list):
+            return _parse_json_array_output(data)
+
     except json.JSONDecodeError:
         logger.warning("raw_json_parsing_failed")
 
@@ -63,7 +74,6 @@ def _parse_json_output(data: dict) -> list[FeedbackSection]:
         List of FeedbackSection objects
     """
     sections = []
-
     # Handle both single-level and nested structures
     for key, value in data.items():
         if isinstance(value, dict):
@@ -82,7 +92,6 @@ def _parse_json_output(data: dict) -> list[FeedbackSection]:
                 section_name=key, content=str(value), confidence=0.85, suggestions=[]
             )
         sections.append(section)
-
     logger.info("json_output_parsed", section_count=len(sections))
     return sections
 
@@ -100,6 +109,42 @@ def _parse_plaintext_output(raw: str) -> list[FeedbackSection]:
     section = FeedbackSection(
         section_name="general_feedback", content=raw, confidence=0.7, suggestions=[]
     )
-
     logger.info("plaintext_output_parsed", content_length=len(raw))
     return [section]
+
+
+def _parse_json_array_output(data: list) -> list[FeedbackSection]:
+    """Parse JSON array output into separate feedback sections.
+
+    Args:
+        data: Parsed JSON array.
+
+    Returns:
+        List of FeedbackSection objects.
+    """
+    sections = []
+
+    for index, value in enumerate(data, start=1):
+        if isinstance(value, dict):
+            section = FeedbackSection(
+                section_name=value.get("section_name", f"section_{index}"),
+                content=value.get("content", json.dumps(value)),
+                confidence=0.85,
+                suggestions=(
+                    value.get("suggestions", [])
+                    if isinstance(value.get("suggestions"), list)
+                    else []
+                ),
+            )
+        else:
+            section = FeedbackSection(
+                section_name=f"section_{index}",
+                content=str(value),
+                confidence=0.85,
+                suggestions=[],
+            )
+
+        sections.append(section)
+
+    logger.info("json_array_output_parsed", section_count=len(sections))
+    return sections
